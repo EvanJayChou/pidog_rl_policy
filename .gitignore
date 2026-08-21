@@ -1,0 +1,71 @@
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.installed.cfg
+*.egg
+
+# --- Virtual envs -----------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# --- Test / lint caches -----------------------------------------------------
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+
+# --- Generated robot assets -------------------------------------------------
+# urdf/pidog.urdf IS committed: it is small, diffable, and consumed directly by
+# the Isaac Lab converter and by anyone who just wants the model. Regenerate it
+# with `python urdf_description/generate_urdf.py` -- never hand-edit it.
+#
+# These are the regenerable artifacts that should NOT be committed:
+# validate_urdf.py's render, rewritten on every run
+urdf/pidog_pose.png
+# USD conversion output: binary, large, and regenerable from the URDF
+assets/
+*.usd
+*.usda
+*.usdc
+
+# --- Training output --------------------------------------------------------
+logs/
+runs/
+outputs/
+wandb/
+*.pt
+*.pth
+*.onnx
+videos/
+
+# --- Isaac Sim / Omniverse --------------------------------------------------
+.thumbs/
+*.kit.lock
+omni.*.log
+
+# --- Editors / OS -----------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Scratch ----------------------------------------------------------------
+scratch/
+tmp/
+*.tmp

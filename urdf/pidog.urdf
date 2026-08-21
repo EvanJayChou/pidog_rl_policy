@@ -1,0 +1,392 @@
+<?xml version="1.0"?>
+<robot name="pidog">
+
+  <material name="dark_grey"><color rgba="0.2 0.2 0.2 1"/></material>
+  <material name="light_grey"><color rgba="0.6 0.6 0.6 1"/></material>
+  <material name="black"><color rgba="0.05 0.05 0.05 1"/></material>
+  <material name="body_blue"><color rgba="0.1 0.3 0.6 1"/></material>
+
+
+  <link name="base_link">
+    <visual>
+      <geometry><box size="0.145 0.1 0.045"/></geometry>
+      <material name="body_blue"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.145 0.1 0.045"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.32"/>
+        <inertia ixx="0.00032067" ixy="0" ixz="0" iyy="0.00061467" iyz="0" izz="0.00082733"/>
+      </inertial>
+  </link>
+
+  <joint name="fl_hip_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="fl_upper_link"/>
+    <origin xyz="0.0585 0.049 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="fl_upper_link">
+    <visual>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.021000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000312" ixy="0" ixz="0" iyy="0.00000312" iyz="0" izz="0.00000036"/>
+      </inertial>
+  </link>
+
+  <joint name="fl_knee_joint" type="revolute">
+    <parent link="fl_upper_link"/>
+    <child link="fl_lower_link"/>
+    <origin xyz="0 0 -0.042" rpy="0 -1.570796327 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="fl_lower_link">
+    <visual>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.038000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000974" ixy="0" ixz="0" iyy="0.00000974" iyz="0" izz="0.00000023"/>
+      </inertial>
+  </link>
+
+  <joint name="fl_foot_joint" type="fixed">
+    <parent link="fl_lower_link"/>
+    <child link="fl_foot_link"/>
+    <origin xyz="0 0 -0.076" rpy="0 0 0"/>
+  </joint>
+
+  <link name="fl_foot_link">
+    <visual>
+      <geometry><sphere radius="0.008"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.008"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.005"/>
+        <inertia ixx="0.00000013" ixy="0" ixz="0" iyy="0.00000013" iyz="0" izz="0.00000013"/>
+      </inertial>
+  </link>
+
+  <joint name="fr_hip_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="fr_upper_link"/>
+    <origin xyz="0.0585 -0.049 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="fr_upper_link">
+    <visual>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.021000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000312" ixy="0" ixz="0" iyy="0.00000312" iyz="0" izz="0.00000036"/>
+      </inertial>
+  </link>
+
+  <joint name="fr_knee_joint" type="revolute">
+    <parent link="fr_upper_link"/>
+    <child link="fr_lower_link"/>
+    <origin xyz="0 0 -0.042" rpy="0 -1.570796327 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="fr_lower_link">
+    <visual>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.038000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000974" ixy="0" ixz="0" iyy="0.00000974" iyz="0" izz="0.00000023"/>
+      </inertial>
+  </link>
+
+  <joint name="fr_foot_joint" type="fixed">
+    <parent link="fr_lower_link"/>
+    <child link="fr_foot_link"/>
+    <origin xyz="0 0 -0.076" rpy="0 0 0"/>
+  </joint>
+
+  <link name="fr_foot_link">
+    <visual>
+      <geometry><sphere radius="0.008"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.008"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.005"/>
+        <inertia ixx="0.00000013" ixy="0" ixz="0" iyy="0.00000013" iyz="0" izz="0.00000013"/>
+      </inertial>
+  </link>
+
+  <joint name="hl_hip_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="hl_upper_link"/>
+    <origin xyz="-0.0585 0.049 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="hl_upper_link">
+    <visual>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.021000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000312" ixy="0" ixz="0" iyy="0.00000312" iyz="0" izz="0.00000036"/>
+      </inertial>
+  </link>
+
+  <joint name="hl_knee_joint" type="revolute">
+    <parent link="hl_upper_link"/>
+    <child link="hl_lower_link"/>
+    <origin xyz="0 0 -0.042" rpy="0 -1.570796327 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="hl_lower_link">
+    <visual>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.038000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000974" ixy="0" ixz="0" iyy="0.00000974" iyz="0" izz="0.00000023"/>
+      </inertial>
+  </link>
+
+  <joint name="hl_foot_joint" type="fixed">
+    <parent link="hl_lower_link"/>
+    <child link="hl_foot_link"/>
+    <origin xyz="0 0 -0.076" rpy="0 0 0"/>
+  </joint>
+
+  <link name="hl_foot_link">
+    <visual>
+      <geometry><sphere radius="0.008"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.008"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.005"/>
+        <inertia ixx="0.00000013" ixy="0" ixz="0" iyy="0.00000013" iyz="0" izz="0.00000013"/>
+      </inertial>
+  </link>
+
+  <joint name="hr_hip_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="hr_upper_link"/>
+    <origin xyz="-0.0585 -0.049 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="hr_upper_link">
+    <visual>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.021" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.006" length="0.042"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.021000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000312" ixy="0" ixz="0" iyy="0.00000312" iyz="0" izz="0.00000036"/>
+      </inertial>
+  </link>
+
+  <joint name="hr_knee_joint" type="revolute">
+    <parent link="hr_upper_link"/>
+    <child link="hr_lower_link"/>
+    <origin xyz="0 0 -0.042" rpy="0 -1.570796327 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="7.4700"/>
+  </joint>
+
+  <link name="hr_lower_link">
+    <visual>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.038" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0048000000000000004" length="0.076"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 -0.038000" rpy="0 0 0"/>
+        <mass value="0.02"/>
+        <inertia ixx="0.00000974" ixy="0" ixz="0" iyy="0.00000974" iyz="0" izz="0.00000023"/>
+      </inertial>
+  </link>
+
+  <joint name="hr_foot_joint" type="fixed">
+    <parent link="hr_lower_link"/>
+    <child link="hr_foot_link"/>
+    <origin xyz="0 0 -0.076" rpy="0 0 0"/>
+  </joint>
+
+  <link name="hr_foot_link">
+    <visual>
+      <geometry><sphere radius="0.008"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.008"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.000000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.005"/>
+        <inertia ixx="0.00000013" ixy="0" ixz="0" iyy="0.00000013" iyz="0" izz="0.00000013"/>
+      </inertial>
+  </link>
+
+  <joint name="neck_fixed_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="neck_base_link"/>
+    <origin xyz="0.0685 0 0.015" rpy="0 0 0"/>
+  </joint>
+
+  <link name="neck_base_link">
+    <inertial><mass value="0.001"/><inertia ixx="1e-7" ixy="0" ixz="0" iyy="1e-7" iyz="0" izz="1e-7"/></inertial>
+  </link>
+
+  <joint name="head_yaw_joint" type="revolute">
+    <parent link="neck_base_link"/>
+    <child link="head_yaw_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="5.2360"/>
+  </joint>
+  <link name="head_yaw_link">
+    <inertial><mass value="0.005"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <joint name="head_roll_joint" type="revolute">
+    <parent link="head_yaw_link"/>
+    <child link="head_roll_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-1.2217" upper="1.2217" effort="0.2" velocity="5.2360"/>
+  </joint>
+  <link name="head_roll_link">
+    <inertial><mass value="0.005"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+
+  <!-- HEAD_PITCH_OFFSET_DEG (45 deg) folded in here so joint angle 0 = level -->
+  <joint name="head_pitch_joint" type="revolute">
+    <parent link="head_roll_link"/>
+    <child link="head_link"/>
+    <origin xyz="0 0 0" rpy="0 0.7854 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.7854" upper="0.5236" effort="0.2" velocity="5.2360"/>
+  </joint>
+
+  <link name="head_link">
+    <visual>
+      <origin xyz="0.0175 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.035 0.05 0.04"/></geometry>
+      <material name="dark_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0.0175 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.035 0.05 0.04"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="0.017500 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.06"/>
+        <inertia ixx="0.00002050" ixy="0" ixz="0" iyy="0.00001412" iyz="0" izz="0.00001863"/>
+      </inertial>
+  </link>
+
+  <joint name="tail_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="tail_link"/>
+    <origin xyz="-0.0685 0 0.02" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="8.7266"/>
+  </joint>
+
+  <link name="tail_link">
+    <visual>
+      <origin xyz="-0.02 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.004" length="0.04"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.02 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.004" length="0.04"/></geometry>
+    </collision>
+    <inertial>
+        <origin xyz="-0.020000 0.000000 0.000000" rpy="0 0 0"/>
+        <mass value="0.01"/>
+        <inertia ixx="0.00000137" ixy="0" ixz="0" iyy="0.00000137" iyz="0" izz="0.00000008"/>
+      </inertial>
+  </link>
+
+</robot>
