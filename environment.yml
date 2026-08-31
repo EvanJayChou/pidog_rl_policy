@@ -1,0 +1,28 @@
+name: pidog-rl
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+
+dependencies:
+  - python=3.10
+  - pip
+  - numpy
+  - scipy
+  - pytest
+  - pyyaml
+  - mujoco
+  - pytorch
+  - torchvision
+  - torchaudio
+
+  # Isaac Lab is not installed here because it needs the official Isaac Lab setup
+  # for the correct CUDA / NVIDIA driver / Omniverse stack on the target GPU host.
+  # Install it separately on the training machine after creating this env.
+  # Example (on the GPU host):
+  #   conda env create -f environment.yml
+  #   conda activate pidog-rl
+  #   pip install isaaclab==2.*
+
+  - pip:
+      - pytest-cov

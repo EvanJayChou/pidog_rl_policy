@@ -1,133 +1,145 @@
-# PiDog Quadruped Locomotion via Reinforcement Learning and Sim2Real
+# PiDog RL policy
 
-A locomotion RL policy for the [Sunfounder PiDog](https://github.com/sunfounder/pidog):
-trained in simulation, deployed on the robot's onboard Raspberry Pi 4.
+A reinforcement-learning locomotion stack for the [Sunfounder PiDog](https://github.com/sunfounder/pidog), designed for sim-to-real transfer and deployment on the robot's Raspberry Pi 4.
 
-The starting problem is that **Sunfounder publishes no URDF and no CAD model**
-for PiDog — a moderator confirmed as much on their own forum — and no community
-model exists either. So the robot description here is derived from the
-ground-truth kinematic constants hardcoded in Sunfounder's own control library
-(`sunfounder/pidog`) and its servo driver (`sunfounder/robot-hat`), rather than
-measured off a drawing that doesn't exist.
+This repo combines:
 
-That origin shapes the whole repo: **every constant is labelled with where it
-came from.** Sourced, derived, or estimated — never silently mixed.
+- a sourced and derived robot description
+- a sim-agnostic hardware model for the real robot's constraints
+- an Isaac Lab training task for flat-terrain locomotion
+- local validation tests that do not require Isaac Sim or a GPU
 
----
+## Repo status
 
-## Status
-
-| Task | State |
+| Area | Status |
 |---|---|
-| 1. URDF + joint limits derived from `pidog.py` | **done**, validated in MuJoCo |
-| 2. Real mass / inertia measurements | **partly** — bugs fixed, numbers pending |
-| 3. Isaac Lab training environment | **scaffolded**, not yet run on a GPU |
-| 4. ONNX export + on-robot bridge | not started |
+| URDF + joint limits derived from `pidog.py` | Done; validated in MuJoCo |
+| Real mass/inertia measurements | Still incomplete; many values are estimated |
+| Isaac Lab training stack | Scaffolded and ready to run on a CUDA-enabled RTX machine |
+| ONNX export + RPi bridge | Not started |
 
-## Layout
+## Repository layout
 
+```text
+.
+├── README.md                     # repo overview and training instructions
+├── isaac/                        # Isaac Lab task registration and environment
+│   ├── README.md                 # Isaac-specific setup and run commands
+│   ├── __init__.py               # registers Pidog-Flat-Direct-v0
+│   ├── pidog_env.py             # direct RL environment
+│   ├── pidog_articulation.py    # articulation config / robot spawn setup
+│   ├── convert_urdf_to_usd.py   # URDF -> USD for Isaac Lab
+│   └── agents/
+│       └── rsl_rl_ppo_cfg.py    # PPO hyperparameters
+├── pidog_rl/                     # sim-agnostic robot constants and servo model
+│   ├── hardware.py               # real robot constraints, sourced from the upstream code
+│   └── servo_model.py           # latency, slew, and backlash modeling
+├── urdf_description/             # source-of-truth robot description and provenance docs
+│   ├── README.md                # kinematic provenance, limits, and measurement notes
+│   ├── MEASUREMENTS.md          # still-unknown physical values and what to measure
+│   ├── generate_urdf.py        # generate urdf/pidog.urdf from constants
+│   ├── derive_joint_limits.py  # reproduces pidog.py IK and derives joint limits
+│   └── validate_urdf.py        # load the URDF in MuJoCo and check the FK/IK match
+├── urdf/
+│   └── pidog.urdf               # generated model; do not hand-edit
+├── tests/
+│   └── test_hardware_and_servo.py  # local checks for the sim-agnostic layer
+└── .gitignore
 ```
-urdf_description/     the robot model and how it was derived
-  generate_urdf.py      SINGLE SOURCE OF TRUTH -- edit constants, re-run
-  derive_joint_limits.py  reproduces pidog.py's IK; derives the joint limits
-  validate_urdf.py      loads in MuJoCo, cross-checks FK against that IK
-  MEASUREMENTS.md       worksheet of what still needs a scale and calipers
-  README.md             sourced vs derived vs estimated, constant by constant
 
-urdf/pidog.urdf       generated output -- never hand-edit, it gets overwritten
+## Is this ready for Isaac Lab training?
 
-pidog_rl/             sim-agnostic layer, shared by training and deployment
-  hardware.py           every "what the real robot does" constant, cited
-  servo_model.py        latency / slew / backlash model for domain randomization
+Short answer: the repo is scaffolded for Isaac Lab training, but it is not ready to execute on this machine or any machine without an NVIDIA RTX GPU and the Isaac Lab runtime installed.
 
-isaac/                Isaac Lab training environment (see isaac/README.md)
-tests/                local tests -- no Isaac Sim, no GPU required
-```
+The current codebase does show the ingredients required for a real training run:
 
-## Getting started
+- the task is registered in [isaac/__init__.py](isaac/__init__.py)
+- the environment exists in [isaac/pidog_env.py](isaac/pidog_env.py)
+- the articulation setup is defined in [isaac/pidog_articulation.py](isaac/pidog_articulation.py)
+- PPO settings are defined in [isaac/agents/rsl_rl_ppo_cfg.py](isaac/agents/rsl_rl_ppo_cfg.py)
+- the repo already contains the generated robot model at [urdf/pidog.urdf](urdf/pidog.urdf)
 
-Nothing here needs a GPU except the actual training run.
+What is not yet verified here is an actual Isaac Sim / Isaac Lab run. This machine reports no NVIDIA GPU and the repo has no Isaac Lab installation in its active environment, so training has not been executed here. The repo is therefore in a "ready-to-run on an RTX workstation or cloud VM" state, not a "verified locally trained" state.
+
+## Required environment
+
+Use a Conda environment on a GPU-enabled machine or a cloud instance with Isaac Lab installed.
+
+Recommended flow:
 
 ```bash
-# regenerate the robot description
+# create the base local conda environment for repo validation
+conda env create -f environment.yml
+conda activate pidog-rl
+
+# install Isaac Lab + Isaac Sim separately on the GPU machine using the
+# official Isaac Lab setup guide for your OS / driver / CUDA stack.
+# This repo assumes Isaac Lab 2.x (`isaaclab.*` imports).
+
+# make the repo importable in the Isaac Lab Python environment
+export PYTHONPATH=/path/to/pidog_rl_policy:$PYTHONPATH
+```
+
+The repo itself is intentionally organized so that the training code can live outside the Isaac Lab source tree while still being discovered by the Isaac Lab launcher.
+
+## Local validation before training
+
+These checks do not need Isaac Sim or a GPU:
+
+```bash
+# generate the URDF from the source constants
 python urdf_description/generate_urdf.py
 
-# reproduce the joint-limit derivation from pidog.py's own IK
+# reproduce the derived joint limits from pidog.py's IK and ensure consistency
 python urdf_description/derive_joint_limits.py
 
-# load it in MuJoCo, check FK against that IK, render a pose
+# test the URDF in MuJoCo and save a rendered pose
 python urdf_description/validate_urdf.py
 
-# test the sim-agnostic layer
+# run the sim-agnostic RL/hardware tests
 python tests/test_hardware_and_servo.py
 ```
 
-`validate_urdf.py` needs `mujoco`; the tests need `torch`. Training additionally
-needs Isaac Sim and Isaac Lab on an NVIDIA RTX machine — see
-[isaac/README.md](isaac/README.md).
+If the local runtime is missing `mujoco` or `torch`, install them into the same Conda environment before running the validation scripts.
 
-## The three constraints that shape every design decision
+## Isaac Lab training
 
-### 1. The robot cannot feel its own legs
+The environment is already registered as `Pidog-Flat-Direct-v0`.
 
-PiDog has **no joint encoders and no torque sensing**. At deploy time the only
-proprioception is the SH3001 IMU and the angles the policy itself commanded.
-Standard quadruped RL environments feed measured joint positions and velocities
-into the policy; doing that here trains something that cannot be deployed at
-all — and it fails *silently*, learning beautifully in sim and then flailing on
-hardware.
+From the Isaac Lab install directory, run:
 
-So the policy observation is restricted to what the robot can actually sense,
-and a test in `tests/` statically parses the environment and fails if a
-non-observable term ever leaks in. The critic is allowed privileged state, since
-it is discarded at export.
+```bash
+# convert the generated URDF into a USD asset once, and again after any URDF changes
+./isaaclab.sh -p /path/to/pidog_rl_policy/isaac/convert_urdf_to_usd.py
 
-### 2. The IMU is fresh at 20 Hz, so control runs at 20 Hz
+# train the policy
+./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/train.py \
+  --task Pidog-Flat-Direct-v0 --headless --num_envs 4096
+```
 
-`pidog.py`'s `_imu_thread` sleeps 0.05 s between sensor reads. Training at
-200 Hz and deploying at 20 Hz is a classic silent sim-to-real gap, so the
-environment pins its control period to the real sensor rate.
+To watch the trained policy in inference mode:
 
-### 3. The servos are the hard part, not the compute
+```bash
+./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/play.py \
+  --task Pidog-Flat-Direct-v0 --num_envs 16
+```
 
-An RPi 4 runs a small MLP inside a 50 ms control period without difficulty. The
-real risk is the open-loop hobby servo between the action and the world:
-command latency, a 428 °/s slew ceiling, gear backlash, and stale zero
-calibration. `pidog_rl/servo_model.py` models all four and randomizes them per
-episode.
+The environment in [isaac/pidog_env.py](isaac/pidog_env.py) is intentionally designed around the real robot constraints:
 
-## Working style
+- the actor only sees what the real robot can observe
+- control is pinned to the IMU refresh rate of 20 Hz
+- hobby-servo latency, slew, and backlash are randomized per episode
 
-These are load-bearing, not preferences:
+This is the key sim-to-real guardrail in the repo.
 
-- **`generate_urdf.py` is the only place the URDF is written.** Edit the
-  constants block and re-run. `urdf/pidog.urdf` is generated output.
-- **Every constant is labelled by provenance.** `# EST` marks a guess and stays
-  until a real measurement replaces it. Sourced constants cite the file and
-  symbol they came from. Derived constants cite the script that derives them.
-- **Validate by behaviour, not by parsing.** A URDF change is checked by loading
-  it in MuJoCo and confirming its forward kinematics reproduce `pidog.py`'s
-  inverse kinematics — not by confirming the XML is well-formed.
+## Documentation by topic
 
-## Provenance summary
-
-**Sourced** (exact, from `pidog.py` / `robot_hat`): link lengths 42/76 mm, hip
-mount rectangle 117×98 mm, 2-DOF sagittal-only legs, 3-DOF head with its 45°
-pitch offset, servo command clamp ±90°, slew ceilings 428/300/500 °/s, servo
-interpolation at 100 Hz, IMU at 20 Hz.
-
-**Derived** (reproducible via `derive_joint_limits.py`): hip and knee limits,
-the knee's 90° mechanical zero offset, and the leg joint axis direction — which
-determines which way the robot walks. Details in
-[urdf_description/README.md](urdf_description/README.md).
-
-**Estimated** (still guesses): all masses and inertias, the chassis bounding
-box, centre-of-mass offset, servo stall torque, and the neck/tail mount
-offsets. Listed with instructions in
-[urdf_description/MEASUREMENTS.md](urdf_description/MEASUREMENTS.md).
+- [urdf_description/README.md](urdf_description/README.md) — provenance, derived limits, and robot-description details
+- [urdf_description/MEASUREMENTS.md](urdf_description/MEASUREMENTS.md) — missing measurements and calibration tasks
+- [isaac/README.md](isaac/README.md) — Isaac-specific setup, assumptions, and version notes
 
 ## Credits
 
-Kinematic constants, IK, gait tables and servo timing all reverse-engineered
-from [sunfounder/pidog](https://github.com/sunfounder/pidog) and
-[sunfounder/robot-hat](https://github.com/sunfounder/robot-hat).
+Kinematic constants, inverse-kinematics logic, gait tables, and servo timing were reverse-engineered from [sunfounder/pidog](https://github.com/sunfounder/pidog) and [sunfounder/robot-hat](https://github.com/sunfounder/robot-hat).
+
+The repo is intentionally explicit about provenance: sourced values are cited, derived values are reproducible, and estimated values are labeled as such until measured.
