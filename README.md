@@ -1,8 +1,10 @@
 # <div align="center">PiDog RL Policy</div>
 
 <p align="center">
-  <img alt="Python" src="https://img.shields.io/badge/Python-control%20scripts-3776AB?style=flat-square&logo=python&logoColor=white">
-  <img alt="Isaac Sim/Lab" src="https://img.shields.io/badge/Jetson%20Orin%20Nano-onboard%20compute-76B900?style=flat-square&logo=nvidia&logoColor=white">
+  <img alt="Python" src="https://img.shields.io/badge/Python-RL%20%26%20control-3776AB?style=flat-square&logo=python&logoColor=white">
+  <img alt="Isaac Sim" src="https://img.shields.io/badge/Isaac%20Sim-6.3-76B900?style=flat-square&logo=nvidia&logoColor=white">
+  <img alt="Isaac Lab" src="https://img.shields.io/badge/Isaac%20Lab-3.1-76B900?style=flat-square&logo=nvidia&logoColor=white">
+  <img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi%204-onboard%20compute-A22846?style=flat-square&logo=raspberrypi&logoColor=white">
 </p>
 
 ![image](docs/IsaacLab_Screenshot.png)
