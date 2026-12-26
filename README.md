@@ -5,7 +5,7 @@
   <img alt="Isaac Sim/Lab" src="https://img.shields.io/badge/Jetson%20Orin%20Nano-onboard%20compute-76B900?style=flat-square&logo=nvidia&logoColor=white">
 </p>
 
-![image](https://raw.githubusercontent.com/EvanJayChou/pidog_rl_policy/main/docs/IsaacLab_Screenshot.jpg)
+![image](docs/IsaacLab_Screenshot.png)
 
 
 A reinforcement-learning locomotion stack for the [Sunfounder PiDog](https://github.com/sunfounder/pidog), designed for sim-to-real transfer and deployment on the robot's Raspberry Pi 4.
