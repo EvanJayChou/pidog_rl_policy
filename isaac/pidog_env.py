@@ -206,7 +206,8 @@ class PidogEnv(DirectRLEnv):
         stand = hw.servo_to_urdf_rad(hw.stand_pose_servo_deg(height_mm=80.0))
         self._stand = torch.tensor(stand, device=self.device).repeat(self.num_envs, 1)
 
-        self._servo = ServoChain(self.num_envs, len(hw.JOINT_NAMES), CONTROL_DT,
+        # PHYSICS_DT, not CONTROL_DT: _apply_action steps this once per physics step
+        self._servo = ServoChain(self.num_envs, len(hw.JOINT_NAMES), PHYSICS_DT,
                                  cfg.servo, device=self.device)
 
         self._commands = torch.zeros(self.num_envs, 3, device=self.device)
