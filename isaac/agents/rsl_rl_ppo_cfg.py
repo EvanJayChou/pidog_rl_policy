@@ -3,8 +3,8 @@
 
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import (
+    RslRlMLPModelCfg,
     RslRlOnPolicyRunnerCfg,
-    RslRlPpoActorCriticCfg,
     RslRlPpoAlgorithmCfg,
 )
 
@@ -15,19 +15,25 @@ class PidogPPORunnerCfg(RslRlOnPolicyRunnerCfg):
     max_iterations = 3000
     save_interval = 100
     experiment_name = "pidog_flat"
-    empirical_normalization = True
+    # which of PidogEnv's observation dicts each network reads
+    obs_groups = {"actor": ["policy"], "critic": ["critic"]}
 
-    policy = RslRlPpoActorCriticCfg(
-        init_noise_std=0.8,
+    actor = RslRlMLPModelCfg(
         # Small on purpose. The deployment target is an RPi 4 running
         # onnxruntime on the CPU; [128, 128, 64] is roughly 25k parameters and
         # evaluates in well under the 50 ms control period with room to spare.
         # It is also all the capacity a 28-dim observation warrants.
-        actor_hidden_dims=[128, 128, 64],
+        hidden_dims=[128, 128, 64],
+        activation="elu",
+        obs_normalization=True,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=0.8),
+    )
+    critic = RslRlMLPModelCfg(
         # The critic is never deployed, so it can afford to be larger and it
         # sees the privileged state (true joint angles, base linear velocity).
-        critic_hidden_dims=[256, 256, 128],
+        hidden_dims=[256, 256, 128],
         activation="elu",
+        obs_normalization=True,
     )
 
     algorithm = RslRlPpoAlgorithmCfg(

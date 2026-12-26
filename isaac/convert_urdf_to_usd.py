@@ -2,47 +2,40 @@
 """
 Convert urdf/pidog.urdf into a USD asset Isaac Lab can spawn.
 
-Run once (and again whenever generate_urdf.py's output changes):
+Run once (and again whenever generate_urdf.py's output changes), from the repo root:
 
-    # from your Isaac Lab install
-    ./isaaclab.sh -p /path/to/pidog_rl_policy/isaac/convert_urdf_to_usd.py
+    .\\run.ps1 convert
 
-Targets Isaac Lab 2.x (`isaaclab.*` package names). On 1.x the same classes live
-under `omni.isaac.lab.*` and UrdfConverterCfg takes flat `default_drive_type` /
-`default_drive_stiffness` / `default_drive_damping` arguments instead of the
-nested `joint_drive` config used below.
+Targets Isaac Lab 3.1 / Isaac Sim 6.3. The importer names the output after the
+robot, so the result is always <output>/pidog/pidog.usda.
 """
 
 import argparse
 import os
 
-from isaaclab.app import AppLauncher
+from isaaclab.app import add_launcher_args, launch_simulation
 
 parser = argparse.ArgumentParser(description="Convert pidog.urdf to USD.")
 parser.add_argument("--urdf", default=None, help="path to pidog.urdf")
-parser.add_argument("--output", default=None, help="path to write pidog.usd")
-AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--output", default=None, help="directory to write pidog/pidog.usda into")
+add_launcher_args(parser)
 args = parser.parse_args()
-args.headless = True
+args.require_kit = True  # the URDF importer is an Isaac Sim extension
 
-app_launcher = AppLauncher(args)
-simulation_app = app_launcher.app
-
-# isort: split
+import isaaclab.sim as sim_utils  # noqa: E402
 from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URDF = args.urdf or os.path.join(REPO, "urdf", "pidog.urdf")
-OUTPUT = args.output or os.path.join(REPO, "assets", "pidog.usd")
+URDF = os.path.abspath(args.urdf or os.path.join(REPO, "urdf", "pidog.urdf"))
+OUTPUT = os.path.abspath(args.output or os.path.join(REPO, "assets"))
 
 
 def main():
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+    os.makedirs(OUTPUT, exist_ok=True)
 
     cfg = UrdfConverterCfg(
         asset_path=URDF,
-        usd_dir=os.path.dirname(OUTPUT),
-        usd_file_name=os.path.basename(OUTPUT),
+        usd_dir=OUTPUT,
         force_usd_conversion=True,
         # PiDog is a free-floating quadruped: the chassis must NOT be pinned.
         # MuJoCo's URDF importer welds the root to the world, which is why the
@@ -73,5 +66,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
-    simulation_app.close()
+    with launch_simulation(sim_utils.SimulationCfg(), args):
+        main()

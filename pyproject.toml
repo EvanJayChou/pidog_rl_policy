@@ -1,0 +1,18 @@
+# Lets Isaac Lab's CLI discover the PiDog task. Install into Isaac Lab's venv:
+#   uv pip install --python <IsaacLab>\.venv\Scripts\python.exe --no-deps -e .
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pidog-rl-policy"
+version = "0.1.0"
+description = "PiDog locomotion task for Isaac Lab"
+requires-python = ">=3.10"
+
+# Isaac Lab imports every module in this group before looking up --task.
+[project.entry-points."isaaclab.tasks"]
+pidog = "isaac"
+
+[tool.setuptools]
+packages = ["isaac", "isaac.agents", "pidog_rl"]

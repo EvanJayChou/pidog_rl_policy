@@ -26,14 +26,18 @@ import math
 
 import torch
 import isaaclab.envs.mdp as mdp
-from isaaclab.assets import Articulation
+import isaaclab.sim as sim_utils
+from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import SimulationCfg
 from isaaclab.terrains import TerrainImporterCfg
-from isaaclab.utils import configclass
+from isaaclab.utils import configclass, replace
+from isaaclab.utils.math import quat_apply_inverse
+from isaaclab.visualizers import VisualizerCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 from pidog_rl import hardware as hw
 from pidog_rl.servo_model import ServoChain, ServoRandomizationCfg
@@ -107,6 +111,19 @@ class EventCfg:
 
 
 @configclass
+class PidogSceneCfg(InteractiveSceneCfg):
+    """Ground, robot and light. Isaac Lab 3.x builds and clones these itself."""
+
+    terrain = TerrainImporterCfg(prim_path="/World/ground", terrain_type="plane",
+                                 collision_group=-1)
+    robot: ArticulationCfg = replace(PIDOG_CFG, prim_path="{ENV_REGEX_NS}/Robot")
+    # visual only: without a light the GUI viewport renders black
+    light = AssetBaseCfg(prim_path="/World/Light",
+                         spawn=sim_utils.DomeLightCfg(intensity=2000.0,
+                                                      color=(0.75, 0.75, 0.75)))
+
+
+@configclass
 class PidogEnvCfg(DirectRLEnvCfg):
     decimation = DECIMATION
     episode_length_s = 20.0
@@ -120,11 +137,17 @@ class PidogEnvCfg(DirectRLEnvCfg):
     #: Privileged critic observations (asymmetric actor-critic).
     state_space = 47
 
-    sim = SimulationCfg(dt=PHYSICS_DT, render_interval=DECIMATION)
-    terrain = TerrainImporterCfg(prim_path="/World/ground", terrain_type="plane",
-                                 collision_group=-1)
-    scene = InteractiveSceneCfg(num_envs=4096, env_spacing=1.0, replicate_physics=True)
-    robot = PIDOG_CFG.replace(prim_path="/World/envs/env_.*/Robot")
+    sim: SimulationCfg = SimulationCfg(
+        dt=PHYSICS_DT,
+        render_interval=DECIMATION,
+        # Isaac Lab 3.x defaults to Newton; PhysxCfg selects Isaac Sim's PhysX
+        physics=PhysxCfg(),
+        # Initial GUI camera. PiDog is ~15 cm long, so the stock 7.5 m viewpoint
+        # shows nothing useful.
+        visualizer_cfgs=VisualizerCfg(eye=(2.0, 2.0, 1.2), lookat=(0.0, 0.0, 0.1)),
+    )
+    scene: PidogSceneCfg = PidogSceneCfg(num_envs=4096, env_spacing=1.0,
+                                         replicate_physics=True)
 
     servo = ServoRandomizationCfg()
 
@@ -171,6 +194,7 @@ class PidogEnv(DirectRLEnv):
     def __init__(self, cfg: PidogEnvCfg, render_mode: str | None = None, **kwargs):
         super().__init__(cfg, render_mode, **kwargs)
 
+        self.robot = self.scene["robot"]
         self._leg_ids, _ = self.robot.find_joints(list(hw.JOINT_NAMES), preserve_order=True)
         self._leg_ids = torch.tensor(self._leg_ids, device=self.device, dtype=torch.long)
         self._other_ids, _ = self.robot.find_joints(["head_.*", "tail_joint"])
@@ -195,15 +219,6 @@ class PidogEnv(DirectRLEnv):
         hi = torch.tensor([math.radians(hw.SERVO_LIMIT_DEG[1])], device=self.device)
         self._q_lo, self._q_hi = lo, hi
 
-    # -- scene ------------------------------------------------------------
-    def _setup_scene(self):
-        self.robot = Articulation(self.cfg.robot)
-        self.scene.articulations["robot"] = self.robot
-        self.cfg.terrain.num_envs = self.scene.cfg.num_envs
-        self.cfg.terrain.env_spacing = self.scene.cfg.env_spacing
-        self.scene.terrain = self.cfg.terrain.class_type(self.cfg.terrain)
-        self.scene.clone_environments(copy_from_source=False)
-
     # -- stepping ---------------------------------------------------------
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         self._prev_action = self.actions.clone() if hasattr(self, "actions") else actions
@@ -218,21 +233,22 @@ class PidogEnv(DirectRLEnv):
         # everything the real command path does to a setpoint before the shaft
         # sees it: latency, calibration offset, gear lash, slew ceiling
         shaft = self._servo.step(self._commanded)
-        self.robot.set_joint_position_target(shaft, joint_ids=self._leg_ids)
+        self.robot.actuators.target_command.set_position_index(
+            value=shaft, joint_ids=self._leg_ids)
         # head and tail are held at neutral
-        self.robot.set_joint_position_target(
-            torch.zeros(self.num_envs, len(self._other_ids), device=self.device),
+        self.robot.actuators.target_command.set_position_index(
+            value=torch.zeros(self.num_envs, len(self._other_ids), device=self.device),
             joint_ids=self._other_ids,
         )
 
     # -- observations -----------------------------------------------------
     def _get_observations(self) -> dict:
-        gyro = self.robot.data.root_ang_vel_b
-        proj_g = self.robot.data.projected_gravity_b
+        gyro = self.robot.data.root_ang_vel_b.torch
+        proj_g = self.robot.data.projected_gravity_b.torch
         # accelerometer: specific force, i.e. linear acceleration minus gravity,
         # expressed in the body frame -- what an SH3001 actually reports
-        accel = self.robot.data.body_lin_acc_w[:, self._base_id[0], :]
-        accel = quat_rotate_inverse(self.robot.data.root_quat_w, accel)
+        accel = self.robot.data.body_lin_acc_w.torch[:, self._base_id[0], :]
+        accel = quat_apply_inverse(self.robot.data.root_quat_w.torch, accel)
 
         gyro = gyro + torch.randn_like(gyro) * self.cfg.gyro_noise_std
         accel = accel + torch.randn_like(accel) * self.cfg.accel_noise_std
@@ -263,11 +279,11 @@ class PidogEnv(DirectRLEnv):
 
         # CRITIC OBSERVATION -- privileged. Only used to fit the value function
         # during training and thrown away at export, so it may cheat freely.
-        joint_pos = self.robot.data.joint_pos[:, self._leg_ids]
-        joint_vel = self.robot.data.joint_vel[:, self._leg_ids]
+        joint_pos = self.robot.data.joint_pos.torch[:, self._leg_ids]
+        joint_vel = self.robot.data.joint_vel.torch[:, self._leg_ids]
         critic = torch.cat([
             obs,
-            self.robot.data.root_lin_vel_b,
+            self.robot.data.root_lin_vel_b.torch,
             joint_pos - self._stand,
             joint_vel * 0.05,
         ], dim=-1)
@@ -278,23 +294,23 @@ class PidogEnv(DirectRLEnv):
     def _get_rewards(self) -> torch.Tensor:
         c = self.cfg
         lin_err = torch.sum(torch.square(
-            self._commands[:, :2] - self.robot.data.root_lin_vel_b[:, :2]), dim=1)
+            self._commands[:, :2] - self.robot.data.root_lin_vel_b.torch[:, :2]), dim=1)
         ang_err = torch.square(
-            self._commands[:, 2] - self.robot.data.root_ang_vel_b[:, 2])
+            self._commands[:, 2] - self.robot.data.root_ang_vel_b.torch[:, 2])
 
-        joint_pos = self.robot.data.joint_pos[:, self._leg_ids]
+        joint_pos = self.robot.data.joint_pos.torch[:, self._leg_ids]
         over = (joint_pos - self._q_hi).clamp(min=0.0) + (self._q_lo - joint_pos).clamp(min=0.0)
 
-        height = self.robot.data.root_pos_w[:, 2]
+        height = self.robot.data.root_pos_w.torch[:, 2]
 
         rew = (
             c.rew_lin_vel_xy * torch.exp(-lin_err / 0.02)
             + c.rew_ang_vel_z * torch.exp(-ang_err / 0.1)
-            + c.pen_lin_vel_z * torch.square(self.robot.data.root_lin_vel_b[:, 2])
+            + c.pen_lin_vel_z * torch.square(self.robot.data.root_lin_vel_b.torch[:, 2])
             + c.pen_ang_vel_xy * torch.sum(
-                torch.square(self.robot.data.root_ang_vel_b[:, :2]), dim=1)
+                torch.square(self.robot.data.root_ang_vel_b.torch[:, :2]), dim=1)
             + c.pen_orientation * torch.sum(
-                torch.square(self.robot.data.projected_gravity_b[:, :2]), dim=1)
+                torch.square(self.robot.data.projected_gravity_b.torch[:, :2]), dim=1)
             + c.pen_action_rate * torch.sum(
                 torch.square(self.actions - self._prev_action), dim=1)
             + c.pen_joint_limit * torch.sum(over, dim=1)
@@ -307,25 +323,27 @@ class PidogEnv(DirectRLEnv):
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         timeout = self.episode_length_buf >= self.max_episode_length - 1
         # projected_gravity_b[:, 2] is -1 upright, 0 on its side
-        tipped = self.robot.data.projected_gravity_b[:, 2] > -math.cos(
+        tipped = self.robot.data.projected_gravity_b.torch[:, 2] > -math.cos(
             math.radians(self.cfg.tip_over_deg))
         return tipped, timeout
 
     # -- reset ------------------------------------------------------------
     def _reset_idx(self, env_ids):
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         super()._reset_idx(env_ids)
 
         n = len(env_ids)
-        joint_pos = self.robot.data.default_joint_pos[env_ids].clone()
-        joint_vel = self.robot.data.default_joint_vel[env_ids].clone()
-        root = self.robot.data.default_root_state[env_ids].clone()
-        root[:, :3] += self.scene.env_origins[env_ids]
+        joint_pos = self.robot.data.default_joint_pos.torch[env_ids].clone()
+        joint_vel = self.robot.data.default_joint_vel.torch[env_ids].clone()
+        root_pose = self.robot.data.default_root_pose.torch[env_ids].clone()
+        root_vel = self.robot.data.default_root_vel.torch[env_ids].clone()
+        root_pose[:, :3] += self.scene.env_origins[env_ids]
 
-        self.robot.write_root_pose_to_sim(root[:, :7], env_ids)
-        self.robot.write_root_velocity_to_sim(root[:, 7:], env_ids)
-        self.robot.write_joint_state_to_sim(joint_pos, joint_vel, None, env_ids)
+        self.robot.write_root_pose_to_sim_index(root_pose=root_pose, env_ids=env_ids)
+        self.robot.write_root_velocity_to_sim_index(root_velocity=root_vel, env_ids=env_ids)
+        self.robot.write_joint_position_to_sim_index(position=joint_pos, env_ids=env_ids)
+        self.robot.write_joint_velocity_to_sim_index(velocity=joint_vel, env_ids=env_ids)
 
         self._commands[env_ids, 0] = _rand(self.cfg.lin_vel_x_range, n, self.device)
         self._commands[env_ids, 1] = _rand(self.cfg.lin_vel_y_range, n, self.device)
@@ -343,10 +361,3 @@ class PidogEnv(DirectRLEnv):
 def _rand(rng, n, device):
     lo, hi = rng
     return torch.rand(n, device=device) * (hi - lo) + lo
-
-
-def quat_rotate_inverse(q: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
-    """World-frame vector into the body frame. Imported from isaaclab.utils.math
-    in normal use; inlined here so this module stays readable standalone."""
-    from isaaclab.utils.math import quat_rotate_inverse as _qri
-    return _qri(q, v)

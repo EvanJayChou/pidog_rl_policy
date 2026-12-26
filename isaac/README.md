@@ -1,42 +1,49 @@
 # Isaac Lab training environment — PiDog flat-terrain locomotion
 
-> **This machine cannot run any of this.** Isaac Sim requires an NVIDIA RTX GPU
-> (RT cores, driver ≥ 535). This box reports *Intel Iris Xe Graphics* and a
-> Parsec virtual display adapter — no NVIDIA hardware — and Isaac Sim / Isaac Lab
-> are not installed in any of the conda envs. Everything below is written to run
-> on an RTX box or a cloud instance (AWS `g5`/`g6`, Lambda, Nvidia OVX). The
-> sim-agnostic layer in `pidog_rl/` and the MuJoCo URDF validation *do* run
-> locally, and are tested. Nothing in this directory has been executed against a
-> live Isaac Lab install, so treat the API surface as unverified — see
-> "Version drift" at the bottom.
+Runs on **Isaac Lab 3.1.0 + Isaac Sim 6.3** (PhysX backend) on Windows 11 with an
+NVIDIA RTX GPU.
 
 ## Layout
 
 | File | What it is |
 |---|---|
-| `convert_urdf_to_usd.py` | one-off `urdf/pidog.urdf` → `assets/pidog.usd` |
+| `convert_urdf_to_usd.py` | one-off `urdf/pidog.urdf` → `assets/pidog/pidog.usda` |
 | `pidog_articulation.py` | `ArticulationCfg`: actuators, limits, spawn pose |
 | `pidog_env.py` | `DirectRLEnv` — observations, actions, rewards, DR |
 | `agents/rsl_rl_ppo_cfg.py` | PPO hyperparameters |
 | `__init__.py` | registers `Pidog-Flat-Direct-v0` |
 
+## Setup (once)
+
+Isaac Lab 3.1 is the release that supports Isaac Sim 6.3; 2.3.x stops at Isaac Sim
+5.1. A downloaded Isaac Sim package only works with a venv built on **its own**
+Python, plus a link named `_isaac_sim` in the Isaac Lab checkout:
+
+```powershell
+git clone --depth 1 --branch v3.1.0 https://github.com/isaac-sim/IsaacLab.git D:\echou\IsaacLab
+cd D:\echou\IsaacLab
+New-Item -ItemType Junction -Path _isaac_sim -Target D:\echou\isaacsim
+uv venv --python D:\echou\isaacsim\kit\python\python.exe .venv
+uv sync --frozen --python .venv\Scripts\python.exe
+
+# register this repo's task with Isaac Lab
+uv pip install --python .venv\Scripts\python.exe --no-deps -e D:\echou\Documents\pidog_rl_policy
+```
+
+If Isaac Lab lives elsewhere, set `ISAACLAB_PATH` before using `run.ps1`.
+
 ## Running
 
-```bash
-# 1. put this repo on the path Isaac Lab's python can see
-export PYTHONPATH=/path/to/pidog_rl_policy:$PYTHONPATH
+From the repo root:
 
-# 2. convert the URDF once (re-run after any generate_urdf.py change)
-./isaaclab.sh -p /path/to/pidog_rl_policy/isaac/convert_urdf_to_usd.py
-
-# 3. train
-./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/train.py \
-    --task Pidog-Flat-Direct-v0 --headless --num_envs 4096
-
-# 4. watch it
-./isaaclab.sh -p scripts/reinforcement_learning/rsl_rl/play.py \
-    --task Pidog-Flat-Direct-v0 --num_envs 16
+```powershell
+.\run.ps1 convert                      # URDF -> USD; re-run after any generate_urdf.py change
+.\run.ps1 train                        # train with the Isaac Sim window open (1024 robots)
+.\run.ps1 train -NumEnvs 4096 -NoGui   # fastest: no window
+.\run.ps1 play                         # watch the latest checkpoint
 ```
+
+Checkpoints and TensorBoard logs go to `logs/rsl_rl/pidog_flat/`.
 
 ## The two decisions that matter
 
@@ -106,10 +113,11 @@ launch itself over.
 
 ## Version drift
 
-Written against **Isaac Lab 2.x** (`isaaclab.*`). On 1.x everything moves to
-`omni.isaac.lab.*`, and `UrdfConverterCfg` takes flat `default_drive_type` /
-`default_drive_stiffness` arguments instead of the nested `joint_drive` config.
-If the converter is the only thing that breaks, that is the reason.
+Written against **Isaac Lab 3.1**. It will not run on 2.x: asset data is read
+through `.torch`, quaternions are `(x, y, z, w)`, targets are set through
+`robot.actuators`, and the scene is declared in the config rather than built in
+`_setup_scene`. Isaac Lab 3.x defaults to the Newton physics engine, so the env
+selects PhysX explicitly.
 
 ## Not done yet
 

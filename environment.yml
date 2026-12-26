@@ -22,7 +22,7 @@ dependencies:
   # Example (on the GPU host):
   #   conda env create -f environment.yml
   #   conda activate pidog-rl
-  #   pip install isaaclab==2.*
+  #   see isaac/README.md for the Isaac Lab 3.1 setup
 
   - pip:
       - pytest-cov
