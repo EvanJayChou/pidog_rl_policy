@@ -32,10 +32,11 @@ from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.scene import InteractiveSceneCfg
+from isaaclab.sensors import ContactSensorCfg
 from isaaclab.sim import SimulationCfg
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass, replace
-from isaaclab.utils.math import quat_apply_inverse
+from isaaclab.utils.math import quat_apply, quat_apply_inverse
 from isaaclab.visualizers import VisualizerCfg
 from isaaclab_isaacsim.physics import PhysxCfg
 
@@ -117,6 +118,11 @@ class PidogSceneCfg(InteractiveSceneCfg):
     terrain = TerrainImporterCfg(prim_path="/World/ground", terrain_type="plane",
                                  collision_group=-1)
     robot: ArticulationCfg = replace(PIDOG_CFG, prim_path="{ENV_REGEX_NS}/Robot")
+    # SIMULATION ONLY. PiDog has no foot sensors: this feeds the reward and
+    # eval_gait.py, and must never be added to the policy observation.
+    feet = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*_lower_link",
+                            history_length=DECIMATION, track_air_time=True,
+                            force_threshold=0.2)  # N; the whole robot weighs ~6 N
     # visual only: without a light the GUI viewport renders black
     light = AssetBaseCfg(prim_path="/World/Light",
                          spawn=sim_utils.DomeLightCfg(intensity=2000.0,
@@ -173,6 +179,8 @@ class PidogEnvCfg(DirectRLEnvCfg):
     # -- reward weights -----------------------------------------------------
     rew_lin_vel_xy = 2.0
     rew_ang_vel_z = 1.0
+    lin_vel_tol = 0.02             # squared-error width of the tracking rewards
+    ang_vel_tol = 0.1
     pen_lin_vel_z = -1.0
     pen_ang_vel_xy = -0.05
     pen_orientation = -2.0
@@ -180,6 +188,14 @@ class PidogEnvCfg(DirectRLEnvCfg):
     pen_joint_limit = -1.0
     pen_base_contact = -5.0
     rew_alive = 0.5
+
+    # -- gait shaping, only while commanded to move ---------------------------
+    # Velocity tracking alone is happy with a three-legged limp. Each leg loses
+    # up to pen_idle_leg if it stays planted or lifted past these times.
+    pen_idle_leg = -1.0
+    max_stance_s = 0.5
+    max_swing_s = 0.3
+    pen_foot_slip = -0.5           # per m/s of sliding, per foot on the ground
 
     base_height_target = 0.085     # m, matches the 80 mm stand pose
     pen_base_height = -2.0
@@ -201,6 +217,14 @@ class PidogEnv(DirectRLEnv):
         self._other_ids = torch.tensor(self._other_ids, device=self.device, dtype=torch.long)
 
         self._base_id, _ = self.robot.find_bodies("base_link")
+
+        # simulator-only foot contact, ordered fl, fr, hl, hr
+        feet = [f"{leg}_lower_link" for leg in ("fl", "fr", "hl", "hr")]
+        self._feet = self.scene["feet"]
+        self._feet_sensor_ids, _ = self._feet.find_sensors(feet, preserve_order=True)
+        self._feet_body_ids, _ = self.robot.find_bodies(feet, preserve_order=True)
+        self._foot_offset = torch.tensor([0.0, 0.0, -hw.FOOT_MM / 1000.0], device=self.device
+                                         ).repeat(self.num_envs, 4, 1)
 
         # standing pose, in URDF joint values, ordered like hw.JOINT_NAMES
         stand = hw.servo_to_urdf_rad(hw.stand_pose_servo_deg(height_mm=80.0))
@@ -291,6 +315,33 @@ class PidogEnv(DirectRLEnv):
 
         return {"policy": obs, "critic": critic}
 
+    # -- simulator-only gait data -----------------------------------------
+    def foot_contacts(self):
+        """(on ground, touched down this step, load in N), each (num_envs, 4)."""
+        ids = self._feet_sensor_ids
+        data = self._feet.data
+        return (data.current_contact_time.torch[:, ids] > 0.0,
+                self._feet.compute_first_contact(self.step_dt).torch[:, ids],
+                data.net_normal_forces_w.torch[:, ids].norm(dim=-1))
+
+    def _gait_penalties(self):
+        """(idle legs 0-4, summed foot sliding speed), zero when told to stand."""
+        c, ids = self.cfg, self._feet_sensor_ids
+        stance = self._feet.data.current_contact_time.torch[:, ids]
+        swing = self._feet.data.current_air_time.torch[:, ids]
+        # ramps from 0 at the limit to 1 at twice the limit
+        idle = torch.maximum(stance / c.max_stance_s, swing / c.max_swing_s)
+        idle = (idle - 1.0).clamp(0.0, 1.0).sum(dim=1)
+
+        d, b = self.robot.data, self._feet_body_ids
+        arm = quat_apply(d.body_link_quat_w.torch[:, b], self._foot_offset)
+        foot_vel = d.body_link_lin_vel_w.torch[:, b] + torch.linalg.cross(
+            d.body_link_ang_vel_w.torch[:, b], arm)
+        slip = (foot_vel[..., :2].norm(dim=-1).clamp(max=1.0) * (stance > 0.0)).sum(dim=1)
+
+        moving = (self._commands[:, :2].norm(dim=1) + 0.1 * self._commands[:, 2].abs()) > 0.03
+        return idle * moving, slip * moving
+
     # -- reward -----------------------------------------------------------
     def _get_rewards(self) -> torch.Tensor:
         c = self.cfg
@@ -304,9 +355,12 @@ class PidogEnv(DirectRLEnv):
 
         height = self.robot.data.root_pos_w.torch[:, 2]
 
+        idle, slip = self._gait_penalties()
+        self.extras["log"] = {"Gait/idle_legs": idle.mean(), "Gait/foot_slip": slip.mean()}
+
         rew = (
-            c.rew_lin_vel_xy * torch.exp(-lin_err / 0.02)
-            + c.rew_ang_vel_z * torch.exp(-ang_err / 0.1)
+            c.rew_lin_vel_xy * torch.exp(-lin_err / c.lin_vel_tol)
+            + c.rew_ang_vel_z * torch.exp(-ang_err / c.ang_vel_tol)
             + c.pen_lin_vel_z * torch.square(self.robot.data.root_lin_vel_b.torch[:, 2])
             + c.pen_ang_vel_xy * torch.sum(
                 torch.square(self.robot.data.root_ang_vel_b.torch[:, :2]), dim=1)
@@ -316,6 +370,8 @@ class PidogEnv(DirectRLEnv):
                 torch.square(self.actions - self._prev_action), dim=1)
             + c.pen_joint_limit * torch.sum(over, dim=1)
             + c.pen_base_height * torch.square(height - c.base_height_target)
+            + c.pen_idle_leg * idle
+            + c.pen_foot_slip * slip
             + c.rew_alive
         )
         return rew * self.step_dt

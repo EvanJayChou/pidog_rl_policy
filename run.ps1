@@ -5,12 +5,13 @@ Run the PiDog task in Isaac Lab against the local Isaac Sim install.
   .\run.ps1 train                        train with the Isaac Sim window open
   .\run.ps1 train -NumEnvs 4096 -NoGui   fastest: no window
   .\run.ps1 play                         watch the latest checkpoint
+  .\run.ps1 eval                         score the latest checkpoint's gait, no window
 
 Anything else is passed through to `isaaclab train` / `isaaclab play`, e.g.
   .\run.ps1 train --max_iterations 500
 #>
 param(
-    [Parameter(Mandatory, Position = 0)][ValidateSet('convert', 'train', 'play')][string]$Command,
+    [Parameter(Mandatory, Position = 0)][ValidateSet('convert', 'train', 'play', 'eval')][string]$Command,
     [int]$NumEnvs = 0,
     [switch]$NoGui,
     [Parameter(ValueFromRemainingArguments)][string[]]$Rest
@@ -28,6 +29,10 @@ $env:VIRTUAL_ENV = Join-Path $IsaacLab '.venv'
 try {
     if ($Command -eq 'convert') {
         & $Cli -p "$PSScriptRoot\isaac\convert_urdf_to_usd.py" @Rest
+    }
+    elseif ($Command -eq 'eval') {
+        if ($NumEnvs -eq 0) { $NumEnvs = 896 }
+        & $Cli -p "$PSScriptRoot\isaac\eval_gait.py" --num_envs $NumEnvs @Rest
     }
     else {
         if ($NumEnvs -eq 0) { $NumEnvs = if ($Command -eq 'play') { 16 } elseif ($NoGui) { 4096 } else { 1024 } }

@@ -6,7 +6,10 @@ from isaaclab_rl.rsl_rl import (
     RslRlMLPModelCfg,
     RslRlOnPolicyRunnerCfg,
     RslRlPpoAlgorithmCfg,
+    RslRlSymmetryCfg,
 )
+
+from pidog_rl import symmetry
 
 
 @configclass
@@ -49,4 +52,7 @@ class PidogPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         lam=0.95,
         desired_kl=0.01,
         max_grad_norm=1.0,
+        # learn from every experience and its left/right mirror image
+        symmetry_cfg=RslRlSymmetryCfg(use_data_augmentation=True,
+                                      data_augmentation_func=symmetry.augment),
     )
